@@ -66,10 +66,10 @@ def timing_lag_days(obs, sim, max_lag: int = 10) -> int:
     s = np.asarray(sim) - np.mean(sim)
     best_lag, best_corr = 0, -np.inf
     for lag in range(-max_lag, max_lag + 1):
-        if lag < 0:
-            a, b = o[: len(o) + lag], s[-lag:]
-        elif lag > 0:
-            a, b = o[lag:], s[: len(s) - lag]
+        if lag > 0:  # sim late: compare obs[t] with sim[t + lag]
+            a, b = o[: len(o) - lag], s[lag:]
+        elif lag < 0:  # sim early
+            a, b = o[-lag:], s[: len(s) + lag]
         else:
             a, b = o, s
         if len(a) < 2:
