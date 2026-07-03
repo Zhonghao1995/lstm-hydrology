@@ -5,7 +5,7 @@
     python scripts/03_train_lstm.py --seq-len 30      # too short to "remember" snow
 
 Watch how the test NSE moves as you change the look-back and the features --
-that is the whole experiment.
+that is the whole experiment. Also saves results/model.pt for scripts/05_predict.py.
 """
 import argparse
 import json
@@ -19,17 +19,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from lstm_hydrology import RunoffLSTM, build_splits, fit, get_device, predict
+from lstm_hydrology import RunoffLSTM, TRANSFORMS, build_splits, fit, get_device, predict
 from lstm_hydrology import metrics as M
-
-# Optional target transforms. Discharge is right-skewed (many low-flow days, a
-# few big peaks); modelling log/sqrt flow stops the network from hedging toward
-# the mean and shaving the peaks. The inverse maps predictions back to mm/day.
-TRANSFORMS = {
-    "none": (lambda x: x, lambda x: np.clip(x, 0.0, None)),
-    "sqrt": (np.sqrt, lambda x: np.clip(x, 0.0, None) ** 2),
-    "log": (np.log1p, lambda x: np.expm1(np.clip(x, 0.0, None))),
-}
 
 
 def main():
@@ -56,7 +47,7 @@ def main():
     df = pd.read_csv(args.csv, index_col="date", parse_dates=True)
     forward, inverse = TRANSFORMS[args.target_transform]
     df["_target"] = forward(df["discharge"].to_numpy())
-    datasets, y_scaler = build_splits(
+    datasets, y_scaler, x_scaler = build_splits(
         df, feature_cols=args.features, target_col="_target", seq_len=args.seq_len
     )
     print("windows per split:", {k: len(v) for k, v in datasets.items()})
@@ -82,12 +73,34 @@ def main():
     scores = M.summary(obs, sim)
     print("\nTest-period skill:")
     for name, value in scores.items():
-        print(f"  {name:8s} {value: .4f}")
+        print(f"  {name:9s} {value: .4f}")
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     _plot_results(history, obs, sim, scores, args.outdir)
     (args.outdir / "test_scores.json").write_text(json.dumps(scores, indent=2))
-    print(f"\nSaved figures + scores to {args.outdir}/")
+    _save_model(model, x_scaler, y_scaler, args, args.outdir / "model.pt")
+    print(f"\nSaved figures, scores, and model.pt to {args.outdir}/")
+    print(f"Reuse it:  python scripts/05_predict.py --model {args.outdir / 'model.pt'} --csv {args.csv}")
+
+
+def _save_model(model, x_scaler, y_scaler, args, path):
+    """Persist weights + scalers + config so scripts/05_predict.py can reuse it."""
+    torch.save(
+        {
+            "model_state": model.state_dict(),
+            "features": args.features,
+            "seq_len": args.seq_len,
+            "hidden": args.hidden,
+            "layers": args.layers,
+            "dropout": args.dropout,
+            "target_transform": args.target_transform,
+            "x_mean": np.asarray(x_scaler.mean).tolist(),
+            "x_std": np.asarray(x_scaler.std).tolist(),
+            "y_mean": float(y_scaler.mean),
+            "y_std": float(y_scaler.std),
+        },
+        path,
+    )
 
 
 def _plot_results(history, obs, sim, scores, outdir):

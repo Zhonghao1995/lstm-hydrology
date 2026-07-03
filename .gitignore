@@ -17,3 +17,9 @@ data/synthetic/*.csv
 # and neuralhydrology run outputs (weights, tensorboard).
 data/camels_us_sample/
 experiments/*/runs/
+
+# Regenerable model / prediction artifacts (03 writes model.pt; 04 & 05 write these).
+results/model.pt
+results/predictions.csv
+results/predictions.png
+results/05_ensemble_test.png
