@@ -70,9 +70,10 @@ def build_splits(
 ):
     """Temporal split -> fit scalers on train -> window each split.
 
-    Returns ``(datasets, target_scaler)`` where ``datasets`` has keys
-    ``train`` / ``val`` / ``test`` mapping to WindowDataset objects, and
-    ``target_scaler`` lets you convert predictions back to mm/day.
+    Returns ``(datasets, target_scaler, feature_scaler)`` where ``datasets`` has
+    keys ``train`` / ``val`` / ``test`` mapping to WindowDataset objects, and the
+    scalers convert model I/O back to physical units (the feature scaler is needed
+    to standardise new inputs at prediction time).
     """
     features = df[feature_cols].to_numpy(np.float32)
     target = df[target_col].to_numpy(np.float32)
@@ -101,4 +102,4 @@ def build_splits(
         label_days = np.arange(start + seq_len - 1, hi)
         keep = label_days >= lo  # only label days that fall inside this split
         datasets[name] = WindowDataset(Xw[keep], yw[keep])
-    return datasets, t_scaler
+    return datasets, t_scaler, f_scaler

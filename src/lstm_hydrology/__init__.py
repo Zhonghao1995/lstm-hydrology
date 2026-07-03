@@ -10,6 +10,7 @@ from .dataset import Scaler, WindowDataset, build_splits, make_windows
 from .model import RunoffLSTM
 from .synthetic import ModelParams, generate_weather, make_dataset, simulate_discharge
 from .train import fit, get_device, predict
+from .transforms import TRANSFORMS
 
 __all__ = [
     "ModelParams",
@@ -22,6 +23,7 @@ __all__ = [
     "Scaler",
     "RunoffLSTM",
     "metrics",
+    "TRANSFORMS",
     "fit",
     "predict",
     "get_device",
